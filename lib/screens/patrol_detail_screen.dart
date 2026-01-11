@@ -5,6 +5,7 @@ import '../models/patrol.dart';
 import '../models/observation.dart';
 import '../models/gps_point.dart';
 import '../services/database_helper.dart';
+import '../services/api_service.dart';
 
 class PatrolDetailScreen extends StatefulWidget {
   final Patrol patrol;
@@ -49,6 +50,77 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
     }
   }
 
+  Future<void> _deletePatrol() async {
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Patrol'),
+        content: Text(
+          widget.patrol.serverId != null
+              ? 'This will delete the patrol from both your device and the server. This action cannot be undone.'
+              : 'This will permanently delete this patrol from your device. This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      // If patrol was synced and has a server ID, delete from server first
+      if (widget.patrol.syncStatus == 'synced' && widget.patrol.serverId != null) {
+        final serverDeleteSuccess = await ApiService.instance.deletePatrol(widget.patrol.serverId!);
+
+        if (!serverDeleteSuccess) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Failed to delete from server. Patrol will be deleted locally only.'),
+                duration: Duration(seconds: 3),
+              ),
+            );
+          }
+        }
+      }
+
+      // Delete from local database
+      await DatabaseHelper.instance.deletePatrol(widget.patrol.id!);
+
+      // Navigate back to dashboard
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.patrol.serverId != null
+                  ? 'Patrol deleted from device and server'
+                  : 'Patrol deleted from device',
+            ),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+        Navigator.pop(context, true); // true indicates patrol was deleted
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error deleting patrol: $e')),
+        );
+      }
+    }
+  }
+
   String _formatDuration(DateTime start, DateTime? end) {
     if (end == null) return 'In progress...';
     final duration = end.difference(start);
@@ -77,6 +149,11 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
             ),
             onPressed: () {},
             tooltip: widget.patrol.syncStatus == 'synced' ? 'Synced' : 'Pending sync',
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete),
+            onPressed: _deletePatrol,
+            tooltip: 'Delete Patrol',
           ),
         ],
       ),

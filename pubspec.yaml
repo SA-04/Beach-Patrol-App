@@ -50,6 +50,7 @@ dependencies:
 
   # HTTP and Networking
   http: ^1.2.2
+  mime: ^1.0.5
 
   # Date and Time Formatting
   intl: ^0.19.0

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/patrol.dart';
 import '../services/database_helper.dart';
+import '../services/sync_service.dart';
 import 'active_patrol_screen.dart';
 import 'patrol_detail_screen.dart';
 
@@ -15,6 +16,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   List<Patrol> _patrols = [];
   bool _isLoading = true;
+  bool _isSyncing = false;
 
   @override
   void initState() {
@@ -51,6 +53,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _syncAllPatrols() async {
+    setState(() => _isSyncing = true);
+
+    try {
+      final result = await SyncService.instance.syncAllPendingPatrols();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.message),
+            backgroundColor: result.failedPatrols == 0 ? Colors.green : Colors.orange,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+
+      // Refresh patrol list after sync
+      await _loadPatrols();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Sync failed: $e')),
+        );
+      }
+    } finally {
+      setState(() => _isSyncing = false);
+    }
+  }
+
   String _formatDuration(DateTime start, DateTime? end) {
     if (end == null) return 'In progress...';
     final duration = end.difference(start);
@@ -65,6 +96,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: const Text('Beach Patrol'),
         actions: [
+          if (_isSyncing)
+            const Padding(
+              padding: EdgeInsets.all(16.0),
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              ),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.cloud_upload),
+              onPressed: _syncAllPatrols,
+              tooltip: 'Sync to server',
+            ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadPatrols,
@@ -262,13 +311,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         ),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          Navigator.push(
+        onTap: () async {
+          final result = await Navigator.push<bool>(
             context,
             MaterialPageRoute(
               builder: (context) => PatrolDetailScreen(patrol: patrol),
             ),
           );
+
+          // If patrol was deleted, refresh the list
+          if (result == true) {
+            _loadPatrols();
+          }
         },
       ),
     );
