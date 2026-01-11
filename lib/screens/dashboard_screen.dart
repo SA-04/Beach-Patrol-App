@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../models/patrol.dart';
 import '../services/database_helper.dart';
 import 'active_patrol_screen.dart';
+import 'patrol_detail_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -262,7 +263,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () {
-          // TODO: Navigate to patrol detail screen
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => PatrolDetailScreen(patrol: patrol),
+            ),
+          );
         },
       ),
     );
