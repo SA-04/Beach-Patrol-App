@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:intl/intl.dart';
 import '../models/patrol.dart';
 import '../models/observation.dart';
@@ -166,11 +168,11 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
                 children: [
                   _buildHeaderCard(dateFormat, timeFormat),
                   const SizedBox(height: 16),
+                  _buildRouteMapCard(),
+                  const SizedBox(height: 16),
                   _buildStatsCard(),
                   const SizedBox(height: 16),
                   _buildObservationsSection(),
-                  const SizedBox(height: 16),
-                  _buildRouteInfoCard(),
                   if (widget.patrol.notes != null && widget.patrol.notes!.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     _buildNotesCard(),
@@ -451,61 +453,6 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
     );
   }
 
-  Widget _buildRouteInfoCard() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Route Information',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const Icon(Icons.my_location),
-                const SizedBox(width: 8),
-                Text('GPS Points Recorded: ${_gpsPoints.length}'),
-              ],
-            ),
-            if (_gpsPoints.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(Icons.location_on),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Start: ${_gpsPoints.first.latitude.toStringAsFixed(6)}, '
-                      '${_gpsPoints.first.longitude.toStringAsFixed(6)}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  const Icon(Icons.flag),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'End: ${_gpsPoints.last.latitude.toStringAsFixed(6)}, '
-                      '${_gpsPoints.last.longitude.toStringAsFixed(6)}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildNotesCard() {
     return Card(
       child: Padding(
@@ -521,6 +468,272 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
             Text(widget.patrol.notes!),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildRouteMapCard() {
+    if (_gpsPoints.isEmpty) {
+      return Card(
+        child: Container(
+          height: 250,
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.map_outlined, size: 48, color: Colors.grey[400]),
+              const SizedBox(height: 8),
+              Text(
+                'No route data available',
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Convert GPS points to LatLng for the map
+    final routePoints = _gpsPoints
+        .map((gp) => LatLng(gp.latitude, gp.longitude))
+        .toList();
+
+    // Calculate map center (middle of route)
+    final centerLat = _gpsPoints.map((p) => p.latitude).reduce((a, b) => a + b) / _gpsPoints.length;
+    final centerLon = _gpsPoints.map((p) => p.longitude).reduce((a, b) => a + b) / _gpsPoints.length;
+    final center = LatLng(centerLat, centerLon);
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              'Route Map',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          SizedBox(
+            height: 300,
+            child: FlutterMap(
+              options: MapOptions(
+                initialCenter: center,
+                initialZoom: 14.0,
+                minZoom: 10.0,
+                maxZoom: 18.0,
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.example.beach_patrol_app',
+                ),
+                // Route polyline
+                if (routePoints.length >= 2)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: routePoints,
+                        strokeWidth: 4.0,
+                        color: const Color(0xFFFF1744),
+                        borderStrokeWidth: 2.0,
+                        borderColor: Colors.white,
+                      ),
+                    ],
+                  ),
+                // Markers for start, end, and observations
+                MarkerLayer(
+                  markers: [
+                    // Start marker (blue dot)
+                    if (_gpsPoints.isNotEmpty)
+                      Marker(
+                        point: routePoints.first,
+                        width: 30,
+                        height: 30,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2196F3),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.3),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.play_arrow,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
+                      ),
+                    // End marker (flag)
+                    if (_gpsPoints.length > 1)
+                      Marker(
+                        point: routePoints.last,
+                        width: 30,
+                        height: 30,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.3),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.flag,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
+                      ),
+                    // Observation photo markers
+                    ..._observations.map(
+                      (obs) => Marker(
+                        point: LatLng(obs.latitude, obs.longitude),
+                        width: 50,
+                        height: 50,
+                        child: GestureDetector(
+                          onTap: () => _showObservationDetails(obs),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 3),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.4),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: ClipOval(
+                              child: obs.photoPath != null && File(obs.photoPath!).existsSync()
+                                  ? Image.file(
+                                      File(obs.photoPath!),
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Container(
+                                      color: Colors.green,
+                                      child: const Icon(
+                                        Icons.camera_alt,
+                                        color: Colors.white,
+                                        size: 24,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showObservationDetails(Observation obs) {
+    final timeFormat = DateFormat('HH:mm');
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        contentPadding: EdgeInsets.zero,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (obs.photoPath != null && File(obs.photoPath!).existsSync())
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                child: Image.file(
+                  File(obs.photoPath!),
+                  width: double.infinity,
+                  height: 250,
+                  fit: BoxFit.cover,
+                ),
+              )
+            else
+              Container(
+                width: double.infinity,
+                height: 200,
+                color: Colors.grey[300],
+                child: const Icon(Icons.camera_alt, size: 60, color: Colors.grey),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    obs.species,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(Icons.tag, size: 18),
+                      const SizedBox(width: 4),
+                      Text('Count: ${obs.count}'),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.access_time, size: 18),
+                      const SizedBox(width: 4),
+                      Text(timeFormat.format(obs.timestamp)),
+                    ],
+                  ),
+                  if (obs.condition != null) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.info_outline, size: 18),
+                        const SizedBox(width: 4),
+                        Text(obs.condition!),
+                      ],
+                    ),
+                  ],
+                  if (obs.notes != null && obs.notes!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[100],
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(obs.notes!),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
       ),
     );
   }
