@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../models/patrol.dart';
 import '../services/database_helper.dart';
 import '../services/sync_service.dart';
+import '../services/connectivity_service.dart';
 import 'active_patrol_screen.dart';
 import 'patrol_detail_screen.dart';
 
@@ -17,11 +18,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Patrol> _patrols = [];
   bool _isLoading = true;
   bool _isSyncing = false;
+  bool _isConnected = true;
 
   @override
   void initState() {
     super.initState();
     _loadPatrols();
+    _initConnectivityMonitoring();
+  }
+
+  void _initConnectivityMonitoring() {
+    // Check initial connectivity status
+    ConnectivityService.instance.checkConnectivity().then((isConnected) {
+      setState(() => _isConnected = isConnected);
+    });
+
+    // Start monitoring connectivity changes
+    ConnectivityService.instance.startMonitoring((isConnected) {
+      setState(() => _isConnected = isConnected);
+
+      // Auto-sync when connection is restored
+      if (isConnected) {
+        _autoSyncOnConnectionRestore();
+      }
+    });
+  }
+
+  Future<void> _autoSyncOnConnectionRestore() async {
+    // Check if there are pending patrols to sync
+    final pendingCount = _patrols.where((p) => p.syncStatus == 'pending').length;
+
+    if (pendingCount == 0) {
+      // No pending patrols, nothing to sync
+      return;
+    }
+
+    // Show notification that auto-sync is starting
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Internet connected. Auto-syncing $pendingCount patrol(s)...'),
+          backgroundColor: Colors.blue,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+
+    // Trigger sync automatically
+    await _syncAllPatrols();
+  }
+
+  @override
+  void dispose() {
+    ConnectivityService.instance.stopMonitoring();
+    super.dispose();
   }
 
   Future<void> _loadPatrols() async {
@@ -94,7 +144,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Beach Patrol'),
+        title: Row(
+          children: [
+            const Text('Beach Patrol'),
+            const SizedBox(width: 8),
+            Icon(
+              _isConnected ? Icons.wifi : Icons.wifi_off,
+              size: 16,
+              color: _isConnected ? Colors.white70 : Colors.orange,
+            ),
+          ],
+        ),
         actions: [
           if (_isSyncing)
             const Padding(
