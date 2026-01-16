@@ -11,11 +11,16 @@ class ApiService {
   static final ApiService instance = ApiService._init();
   ApiService._init();
 
-  // Base URL - change this to your server URL
+  // Base URL - automatically configured based on environment
   // For iOS simulator: use http://localhost:8000
   // For Android emulator: use http://10.0.2.2:8000
-  // For real device: use your computer's IP address
-  static const String baseUrl = 'http://localhost:8000/api/v1';
+  // For real device: uses IP address passed via --dart-define=API_HOST
+  static const String baseUrl = const String.fromEnvironment(
+    'API_HOST',
+    defaultValue: 'localhost',
+  ) == 'localhost'
+      ? 'http://localhost:8000/api/v1'
+      : 'http://${const String.fromEnvironment('API_HOST')}:8000/api/v1';
 
   // Device ID - can be set based on device info
   String get deviceId => Platform.isIOS ? 'ios-device' : 'android-device';
