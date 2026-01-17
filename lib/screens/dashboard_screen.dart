@@ -367,23 +367,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
         initialZoom: 15.0,
         minZoom: 5.0,
         maxZoom: 18.0,
+        interactionOptions: const InteractionOptions(
+          flags: InteractiveFlag.all,
+          enableMultiFingerGestureRace: true,
+        ),
       ),
       children: [
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.example.beach_patrol_app',
+          maxNativeZoom: 19,
+          maxZoom: 18,
         ),
         MarkerLayer(
           markers: [
             Marker(
               point: _currentLocation!,
-              width: 40,
-              height: 40,
+              width: 25,
+              height: 25,
               child: Container(
                 decoration: BoxDecoration(
                   color: const Color(0xFF2196F3),
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
+                  border: Border.all(color: Colors.white, width: 2),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withOpacity(0.3),

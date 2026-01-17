@@ -371,13 +371,16 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (obs.photoPath != null && File(obs.photoPath!).existsSync())
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.file(
-                      File(obs.photoPath!),
-                      width: 80,
-                      height: 80,
-                      fit: BoxFit.cover,
+                  GestureDetector(
+                    onTap: () => _showFullScreenPhoto(obs.photoPath!),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(
+                        File(obs.photoPath!),
+                        width: 80,
+                        height: 80,
+                        fit: BoxFit.cover,
+                      ),
                     ),
                   )
                 else
@@ -523,11 +526,17 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
                 initialZoom: 14.0,
                 minZoom: 10.0,
                 maxZoom: 18.0,
+                interactionOptions: const InteractionOptions(
+                  flags: InteractiveFlag.all,
+                  enableMultiFingerGestureRace: true,
+                ),
               ),
               children: [
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.example.beach_patrol_app',
+                  maxNativeZoom: 19,
+                  maxZoom: 18,
                 ),
                 // Route polyline
                 if (routePoints.length >= 2)
@@ -651,20 +660,25 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        contentPadding: EdgeInsets.zero,
-        content: Column(
+      builder: (context) => Dialog(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (obs.photoPath != null && File(obs.photoPath!).existsSync())
-              ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                child: Image.file(
-                  File(obs.photoPath!),
-                  width: double.infinity,
-                  height: 250,
-                  fit: BoxFit.cover,
+              GestureDetector(
+                onTap: () {
+                  Navigator.pop(context);
+                  _showFullScreenPhoto(obs.photoPath!);
+                },
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                  child: Image.file(
+                    File(obs.photoPath!),
+                    width: double.infinity,
+                    height: 250,
+                    fit: BoxFit.cover,
+                  ),
                 ),
               )
             else
@@ -723,17 +737,46 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
                       child: Text(obs.notes!),
                     ),
                   ],
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Close'),
+                    ),
+                  ),
                 ],
               ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-        ],
+      ),
+    );
+  }
+
+  void _showFullScreenPhoto(String photoPath) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: EdgeInsets.zero,
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                child: Image.file(File(photoPath)),
+              ),
+            ),
+            Positioned(
+              top: 40,
+              right: 16,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white, size: 30),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

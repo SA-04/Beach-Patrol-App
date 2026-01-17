@@ -508,11 +508,17 @@ class _ActivePatrolScreenState extends State<ActivePatrolScreen> {
         initialZoom: 17.0,
         minZoom: 10.0,
         maxZoom: 19.0,
+        interactionOptions: const InteractionOptions(
+          flags: InteractiveFlag.all,
+          enableMultiFingerGestureRace: true,
+        ),
       ),
       children: [
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.example.beach_patrol_app',
+          maxNativeZoom: 19,
+          maxZoom: 19,
         ),
         // Route polyline
         if (routePoints.length >= 2)
@@ -542,10 +548,9 @@ class _ActivePatrolScreenState extends State<ActivePatrolScreen> {
                   child: Column(
                     children: [
                       Container(
-                        width: 36,
-                        height: 36,
+                        width: 40,
+                        height: 40,
                         decoration: BoxDecoration(
-                          color: Colors.green,
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white, width: 3),
                           boxShadow: [
@@ -555,10 +560,20 @@ class _ActivePatrolScreenState extends State<ActivePatrolScreen> {
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.camera_alt,
-                          color: Colors.white,
-                          size: 18,
+                        child: ClipOval(
+                          child: obs.photoPath != null && File(obs.photoPath!).existsSync()
+                              ? Image.file(
+                                  File(obs.photoPath!),
+                                  fit: BoxFit.cover,
+                                )
+                              : Container(
+                                  color: Colors.green,
+                                  child: const Icon(
+                                    Icons.camera_alt,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
                         ),
                       ),
                     ],
@@ -598,13 +613,13 @@ class _ActivePatrolScreenState extends State<ActivePatrolScreen> {
           markers: [
             Marker(
               point: _currentLocation!,
-              width: 50,
-              height: 50,
+              width: 25,
+              height: 25,
               child: Container(
                 decoration: BoxDecoration(
                   color: const Color(0xFF2196F3),
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
+                  border: Border.all(color: Colors.white, width: 2),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withOpacity(0.3),
@@ -612,11 +627,6 @@ class _ActivePatrolScreenState extends State<ActivePatrolScreen> {
                       offset: const Offset(0, 2),
                     ),
                   ],
-                ),
-                child: const Icon(
-                  Icons.navigation,
-                  color: Colors.white,
-                  size: 24,
                 ),
               ),
             ),
@@ -647,37 +657,79 @@ class _ActivePatrolScreenState extends State<ActivePatrolScreen> {
   void _showObservationPopup(Observation obs) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(obs.species),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (obs.photoPath != null && File(obs.photoPath!).existsSync())
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.file(
-                  File(obs.photoPath!),
-                  height: 150,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
+      builder: (context) => Dialog(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                obs.species,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              if (obs.photoPath != null && File(obs.photoPath!).existsSync())
+                GestureDetector(
+                  onTap: () {
+                    Navigator.pop(context);
+                    _showFullScreenPhoto(obs.photoPath!);
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.file(
+                      File(obs.photoPath!),
+                      height: 150,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Text('Count: ${obs.count}'),
+              if (obs.condition != null) Text('Condition: ${obs.condition}'),
+              if (obs.notes != null && obs.notes!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(obs.notes!, style: TextStyle(color: Colors.grey[700])),
+              ],
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Close'),
                 ),
               ),
-            const SizedBox(height: 12),
-            Text('Count: ${obs.count}'),
-            if (obs.condition != null) Text('Condition: ${obs.condition}'),
-            if (obs.notes != null && obs.notes!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(obs.notes!, style: TextStyle(color: Colors.grey[700])),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showFullScreenPhoto(String photoPath) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: EdgeInsets.zero,
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                child: Image.file(File(photoPath)),
+              ),
+            ),
+            Positioned(
+              top: 40,
+              right: 16,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white, size: 30),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-        ],
       ),
     );
   }
