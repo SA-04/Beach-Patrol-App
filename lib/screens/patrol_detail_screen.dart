@@ -53,6 +53,68 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
     }
   }
 
+  // Helper to check if photo is available (local or remote)
+  bool _isPhotoAvailable(String? photoPath) {
+    if (photoPath == null || photoPath.isEmpty) return false;
+
+    // Check if it's a server path (starts with 'uploads/')
+    if (photoPath.startsWith('uploads/')) return true;
+
+    // Check if it's a full URL
+    if (photoPath.startsWith('http://') || photoPath.startsWith('https://')) return true;
+
+    // Check if local file exists
+    return File(photoPath).existsSync();
+  }
+
+  // Helper to build the correct image widget based on photo path type
+  Widget _buildPhotoImage(String photoPath, {double? width, double? height, BoxFit? fit}) {
+    // Server path (relative)
+    if (photoPath.startsWith('uploads/')) {
+      final photoUrl = '${ApiService.baseUrl.replaceAll('/api/v1', '')}/$photoPath';
+      return Image.network(
+        photoUrl,
+        width: width,
+        height: height,
+        fit: fit ?? BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            width: width,
+            height: height,
+            color: Colors.grey[300],
+            child: const Icon(Icons.broken_image, color: Colors.grey),
+          );
+        },
+      );
+    }
+
+    // Full URL
+    if (photoPath.startsWith('http://') || photoPath.startsWith('https://')) {
+      return Image.network(
+        photoPath,
+        width: width,
+        height: height,
+        fit: fit ?? BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            width: width,
+            height: height,
+            color: Colors.grey[300],
+            child: const Icon(Icons.broken_image, color: Colors.grey),
+          );
+        },
+      );
+    }
+
+    // Local file
+    return Image.file(
+      File(photoPath),
+      width: width,
+      height: height,
+      fit: fit ?? BoxFit.cover,
+    );
+  }
+
   Future<void> _deletePatrol() async {
     // Show confirmation dialog
     final confirmed = await showDialog<bool>(
@@ -371,13 +433,13 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (obs.photoPath != null && File(obs.photoPath!).existsSync())
+                if (_isPhotoAvailable(obs.photoPath))
                   GestureDetector(
                     onTap: () => _showFullScreenPhoto(obs.photoPath!),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.file(
-                        File(obs.photoPath!),
+                      child: _buildPhotoImage(
+                        obs.photoPath!,
                         width: 80,
                         height: 80,
                         fit: BoxFit.cover,
@@ -633,9 +695,9 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
                               ],
                             ),
                             child: ClipOval(
-                              child: obs.photoPath != null && File(obs.photoPath!).existsSync()
-                                  ? Image.file(
-                                      File(obs.photoPath!),
+                              child: _isPhotoAvailable(obs.photoPath)
+                                  ? _buildPhotoImage(
+                                      obs.photoPath!,
                                       fit: BoxFit.cover,
                                     )
                                   : Container(
@@ -671,7 +733,7 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (obs.photoPath != null && File(obs.photoPath!).existsSync())
+            if (_isPhotoAvailable(obs.photoPath))
               GestureDetector(
                 onTap: () {
                   Navigator.pop(context);
@@ -679,8 +741,8 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
                 },
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                  child: Image.file(
-                    File(obs.photoPath!),
+                  child: _buildPhotoImage(
+                    obs.photoPath!,
                     width: double.infinity,
                     height: 250,
                     fit: BoxFit.cover,
@@ -770,7 +832,7 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
           children: [
             Center(
               child: InteractiveViewer(
-                child: Image.file(File(photoPath)),
+                child: _buildPhotoImage(photoPath),
               ),
             ),
             Positioned(
