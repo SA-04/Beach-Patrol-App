@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_tile_caching/flutter_map_tile_caching.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:intl/intl.dart';
 import '../models/patrol.dart';
@@ -537,6 +538,11 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
                   userAgentPackageName: 'com.example.beach_patrol_app',
                   maxNativeZoom: 19,
                   maxZoom: 18,
+                  tileProvider: FMTCStore('mapCache').getTileProvider(
+                    settings: FMTCTileProviderSettings(
+                      behavior: CacheBehavior.cacheFirst,
+                    ),
+                  ),
                 ),
                 // Route polyline
                 if (routePoints.length >= 2)

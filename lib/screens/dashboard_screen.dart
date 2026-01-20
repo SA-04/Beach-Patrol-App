@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_tile_caching/flutter_map_tile_caching.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +10,7 @@ import '../services/connectivity_service.dart';
 import '../services/sync_service.dart';
 import 'active_patrol_screen.dart';
 import 'patrol_detail_screen.dart';
+import 'offline_maps_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -102,8 +104,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       // Move map to current location (wait a bit for map to initialize)
       Future.delayed(const Duration(milliseconds: 500), () {
-        if (_currentLocation != null && _mapController.camera != null) {
-          _mapController.move(_currentLocation!, 15.0);
+        if (mounted && _currentLocation != null) {
+          try {
+            _mapController.move(_currentLocation!, 15.0);
+          } catch (e) {
+            // Map controller not ready yet, ignore
+          }
         }
       });
     } catch (e) {
@@ -243,6 +249,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: _buildDrawer(),
       body: Stack(
         children: [
           // Map background
@@ -271,6 +278,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     Row(
                       children: [
+                        Builder(
+                          builder: (context) => IconButton(
+                            icon: const Icon(Icons.menu, color: Color(0xFF2196F3)),
+                            onPressed: () {
+                              Scaffold.of(context).openDrawer();
+                            },
+                          ),
+                        ),
                         const Text(
                           'Beach Patrol',
                           style: TextStyle(
@@ -378,6 +393,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           userAgentPackageName: 'com.example.beach_patrol_app',
           maxNativeZoom: 19,
           maxZoom: 18,
+          tileProvider: FMTCStore('mapCache').getTileProvider(
+            settings: FMTCTileProviderSettings(
+              behavior: CacheBehavior.cacheFirst,
+            ),
+          ),
         ),
         MarkerLayer(
           markers: [
@@ -544,6 +564,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _loadPatrols();
           }
         },
+      ),
+    );
+  }
+
+  Widget _buildDrawer() {
+    return Drawer(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          DrawerHeader(
+            decoration: const BoxDecoration(
+              color: Color(0xFF2196F3),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                const Icon(
+                  Icons.beach_access,
+                  size: 48,
+                  color: Colors.white,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Beach Patrol',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.list, color: Color(0xFF2196F3)),
+            title: const Text('Previous Patrols'),
+            onTap: () {
+              Navigator.pop(context);
+              _showPatrolsList();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.download, color: Color(0xFF2196F3)),
+            title: const Text('Download Offline Maps'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const OfflineMapsScreen(),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }

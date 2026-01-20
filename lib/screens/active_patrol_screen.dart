@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_tile_caching/flutter_map_tile_caching.dart';
 import 'package:latlong2/latlong.dart';
 import 'dart:async';
 import 'dart:io';
@@ -507,7 +508,7 @@ class _ActivePatrolScreenState extends State<ActivePatrolScreen> {
         initialCenter: _currentLocation!,
         initialZoom: 17.0,
         minZoom: 10.0,
-        maxZoom: 19.0,
+        maxZoom: 18.0,
         interactionOptions: const InteractionOptions(
           flags: InteractiveFlag.all,
           enableMultiFingerGestureRace: true,
@@ -518,7 +519,12 @@ class _ActivePatrolScreenState extends State<ActivePatrolScreen> {
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.example.beach_patrol_app',
           maxNativeZoom: 19,
-          maxZoom: 19,
+          maxZoom: 18,
+          tileProvider: FMTCStore('mapCache').getTileProvider(
+            settings: FMTCTileProviderSettings(
+              behavior: CacheBehavior.cacheFirst,
+            ),
+          ),
         ),
         // Route polyline
         if (routePoints.length >= 2)
