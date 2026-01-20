@@ -22,9 +22,17 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDB,
+      onUpgrade: _upgradeDB,
     );
+  }
+
+  Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // Add server_id column to patrols table
+      await db.execute('ALTER TABLE patrols ADD COLUMN server_id INTEGER');
+    }
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -43,7 +51,8 @@ class DatabaseHelper {
         sync_status $textType,
         weather TEXT,
         beach_conditions TEXT,
-        notes TEXT
+        notes TEXT,
+        server_id $intType
       )
     ''');
 

@@ -4,7 +4,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import '../models/observation.dart';
+import '../models/species.dart';
 import '../services/database_helper.dart';
+import '../services/species_service.dart';
 
 class AddObservationScreen extends StatefulWidget {
   final int patrolId;
@@ -31,38 +33,8 @@ class _AddObservationScreenState extends State<AddObservationScreen> {
   int _count = 1;
   String? _condition;
   XFile? _capturedImage;
-
-  final List<String> _commonSpecies = [
-    'Yellow-eyed Penguin / Hoiho',
-    'Little Penguin / Kororā',
-    'Northern Royal Albatross / Toroa',
-    'Wandering Albatross',
-    'Southern Giant Petrel',
-    'Northern Giant Petrel',
-    'Cape Petrel',
-    'Sooty Shearwater / Tītī',
-    'Common Diving Petrel',
-    'Australasian Gannet / Tākapu',
-    'Pied Shag / Kāruhiruhi',
-    'Little Shag / Kawaupaka',
-    'White-faced Heron / Matuku Moana',
-    'Royal Spoonbill / Kōtuku Ngutupapa',
-    'Paradise Shelduck / Pūtangitangi',
-    'Mallard',
-    'Grey Duck / Pārera',
-    'New Zealand Scaup / Pāpango',
-    'Black Swan / Kakī Pango',
-    'Variable Oystercatcher / Tōrea Pango',
-    'South Island Pied Oystercatcher / Tōrea',
-    'Red-billed Gull / Tarāpunga',
-    'Black-billed Gull / Tarāpuka',
-    'Southern Black-backed Gull / Karoro',
-    'White-fronted Tern / Tara',
-    'Black-fronted Tern / Tarapirohe',
-    'Caspian Tern / Taranui',
-    'Unknown / Unidentified',
-    'Other (See notes)',
-  ];
+  List<Species> _allSpecies = [];
+  bool _isLoadingSpecies = true;
 
   final List<String> _conditions = [
     'Fresh',
@@ -70,6 +42,29 @@ class _AddObservationScreenState extends State<AddObservationScreen> {
     'Advanced decomposition',
     'Skeleton only',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSpecies();
+  }
+
+  Future<void> _loadSpecies() async {
+    try {
+      final species = await SpeciesService.instance.loadSpecies();
+      setState(() {
+        _allSpecies = species;
+        _isLoadingSpecies = false;
+      });
+    } catch (e) {
+      setState(() => _isLoadingSpecies = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading species: $e')),
+        );
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -321,23 +316,35 @@ class _AddObservationScreenState extends State<AddObservationScreen> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              value: _selectedSpecies.isEmpty ? null : _selectedSpecies,
-              decoration: const InputDecoration(
-                hintText: 'Select species',
-                prefixIcon: Icon(Icons.pets),
-              ),
-              isExpanded: true,
-              items: _commonSpecies.map((species) {
-                return DropdownMenuItem(
-                  value: species,
-                  child: Text(species, overflow: TextOverflow.ellipsis),
-                );
-              }).toList(),
-              onChanged: (value) {
-                setState(() => _selectedSpecies = value ?? '');
-              },
-            ),
+            _isLoadingSpecies
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(16.0),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
+                : DropdownButtonFormField<String>(
+                    value: _selectedSpecies.isEmpty ? null : _selectedSpecies,
+                    decoration: InputDecoration(
+                      hintText: _allSpecies.isEmpty
+                          ? 'No species loaded'
+                          : 'Select species (${_allSpecies.length} available)',
+                      prefixIcon: const Icon(Icons.pets),
+                    ),
+                    isExpanded: true,
+                    items: _allSpecies.map((species) {
+                      return DropdownMenuItem(
+                        value: species.commonName,
+                        child: Text(
+                          species.commonName,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      setState(() => _selectedSpecies = value ?? '');
+                    },
+                  ),
           ],
         ),
       ),

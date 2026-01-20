@@ -97,6 +97,12 @@ class GpsService {
   void _onLocationUpdate(Position position) async {
     if (_currentPatrolId == null) return;
 
+    // Filter out poor accuracy GPS points (> 30 meters) to reduce indoor GPS drift
+    if (position.accuracy > 30.0) {
+      print('GPS accuracy too low (${position.accuracy}m), skipping point');
+      return;
+    }
+
     // Create GPS point
     final gpsPoint = GpsPoint(
       patrolId: _currentPatrolId!,

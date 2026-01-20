@@ -1,9 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_map_tile_caching/flutter_map_tile_caching.dart';
 import 'screens/dashboard_screen.dart';
 import 'services/gps_service.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize tile caching for offline maps
+  try {
+    print('Initializing FMTC...');
+    await FMTCObjectBoxBackend().initialise();
+    print('FMTC backend initialized');
+
+    // Check if store exists, if not create it
+    final storeExists = await FMTCStore('mapCache').manage.ready;
+    if (!storeExists) {
+      print('Creating mapCache store...');
+      await FMTCStore('mapCache').manage.createAsync();
+      print('mapCache store created');
+    } else {
+      print('mapCache store already exists');
+    }
+
+    final length = await FMTCStore('mapCache').stats.length;
+    print('Current cache contains: $length tiles');
+  } catch (e, stackTrace) {
+    print('Error initializing FMTC: $e');
+    print('Stack trace: $stackTrace');
+  }
+
   runApp(const BeachPatrolApp());
 }
 

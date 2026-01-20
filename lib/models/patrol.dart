@@ -7,6 +7,7 @@ class Patrol {
   final String? weather;
   final String? beachConditions;
   final String? notes;
+  final int? serverId; // ID on the server after syncing
 
   Patrol({
     this.id,
@@ -17,6 +18,7 @@ class Patrol {
     this.weather,
     this.beachConditions,
     this.notes,
+    this.serverId,
   });
 
   Map<String, dynamic> toMap() {
@@ -29,6 +31,7 @@ class Patrol {
       'weather': weather,
       'beach_conditions': beachConditions,
       'notes': notes,
+      'server_id': serverId,
     };
   }
 
@@ -44,6 +47,7 @@ class Patrol {
       weather: map['weather'] as String?,
       beachConditions: map['beach_conditions'] as String?,
       notes: map['notes'] as String?,
+      serverId: map['server_id'] as int?,
     );
   }
 
@@ -56,6 +60,7 @@ class Patrol {
     String? weather,
     String? beachConditions,
     String? notes,
+    int? serverId,
   }) {
     return Patrol(
       id: id ?? this.id,
@@ -66,6 +71,7 @@ class Patrol {
       weather: weather ?? this.weather,
       beachConditions: beachConditions ?? this.beachConditions,
       notes: notes ?? this.notes,
+      serverId: serverId ?? this.serverId,
     );
   }
 }
