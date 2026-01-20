@@ -11,6 +11,7 @@ import '../services/sync_service.dart';
 import 'active_patrol_screen.dart';
 import 'patrol_detail_screen.dart';
 import 'offline_maps_screen.dart';
+import 'leaderboard_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -615,6 +616,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const OfflineMapsScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.leaderboard, color: Color(0xFF2196F3)),
+            title: const Text('Leaderboard'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const LeaderboardScreen(),
                 ),
               );
             },

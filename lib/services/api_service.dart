@@ -210,4 +210,41 @@ class ApiService {
       return false;
     }
   }
+
+  Future<List<Map<String, dynamic>>?> getLeaderboard() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/patrols/stats/leaderboard'),
+      ).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        return data.cast<Map<String, dynamic>>();
+      } else {
+        print('Failed to get leaderboard: ${response.statusCode}');
+        return null;
+      }
+    } catch (e) {
+      print('Error getting leaderboard: $e');
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> getDeviceStats(String deviceId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/patrols/stats/device/$deviceId'),
+      ).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        return json.decode(response.body);
+      } else {
+        print('Failed to get device stats: ${response.statusCode}');
+        return null;
+      }
+    } catch (e) {
+      print('Error getting device stats: $e');
+      return null;
+    }
+  }
 }

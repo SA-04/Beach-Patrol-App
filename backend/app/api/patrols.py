@@ -69,6 +69,81 @@ async def list_patrols(skip: int = 0, limit: int = 100, db: Session = Depends(ge
     patrols = db.query(Patrol).offset(skip).limit(limit).all()
     return patrols
 
+@router.get("/stats/leaderboard")
+async def get_leaderboard(db: Session = Depends(get_db)):
+    """Get leaderboard statistics grouped by device"""
+    from sqlalchemy import func
+    from app.models import Observation
+
+    # Query to get stats per device
+    stats = db.query(
+        Patrol.device_id,
+        func.count(Patrol.id).label('patrol_count'),
+        func.sum(Patrol.total_distance).label('total_distance'),
+        func.count(Observation.id).label('observation_count')
+    ).outerjoin(Observation, Patrol.id == Observation.patrol_id)\
+     .group_by(Patrol.device_id)\
+     .order_by(func.count(Patrol.id).desc())\
+     .all()
+
+    leaderboard = []
+    for rank, stat in enumerate(stats, 1):
+        leaderboard.append({
+            "rank": rank,
+            "device_id": stat.device_id,
+            "patrol_count": stat.patrol_count,
+            "total_distance": round(stat.total_distance or 0, 2),
+            "observation_count": stat.observation_count or 0
+        })
+
+    return leaderboard
+
+@router.get("/stats/device/{device_id}")
+async def get_device_stats(device_id: str, db: Session = Depends(get_db)):
+    """Get statistics for a specific device"""
+    from sqlalchemy import func
+    from app.models import Observation
+
+    # Get device stats
+    stats = db.query(
+        func.count(Patrol.id).label('patrol_count'),
+        func.sum(Patrol.total_distance).label('total_distance'),
+        func.count(Observation.id).label('observation_count')
+    ).outerjoin(Observation, Patrol.id == Observation.patrol_id)\
+     .filter(Patrol.device_id == device_id)\
+     .first()
+
+    if not stats or stats.patrol_count == 0:
+        return {
+            "device_id": device_id,
+            "patrol_count": 0,
+            "total_distance": 0,
+            "observation_count": 0,
+            "rank": None
+        }
+
+    # Get rank
+    all_stats = db.query(
+        Patrol.device_id,
+        func.count(Patrol.id).label('patrol_count')
+    ).group_by(Patrol.device_id)\
+     .order_by(func.count(Patrol.id).desc())\
+     .all()
+
+    rank = None
+    for idx, stat in enumerate(all_stats, 1):
+        if stat.device_id == device_id:
+            rank = idx
+            break
+
+    return {
+        "device_id": device_id,
+        "patrol_count": stats.patrol_count,
+        "total_distance": round(stats.total_distance or 0, 2),
+        "observation_count": stats.observation_count or 0,
+        "rank": rank
+    }
+
 @router.delete("/{patrol_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_patrol(patrol_id: int, db: Session = Depends(get_db)):
     """Delete a patrol and all associated data (GPS points, observations, photos)"""
