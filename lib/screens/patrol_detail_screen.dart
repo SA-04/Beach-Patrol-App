@@ -71,7 +71,10 @@ class _PatrolDetailScreenState extends State<PatrolDetailScreen> {
   Widget _buildPhotoImage(String photoPath, {double? width, double? height, BoxFit? fit}) {
     // Server path (relative)
     if (photoPath.startsWith('uploads/')) {
-      final photoUrl = '${ApiService.baseUrl.replaceAll('/api/v1', '')}/$photoPath';
+      // Extract filename from path like 'uploads/photos/filename.jpg'
+      final filename = photoPath.split('/').last;
+      // Use the correct API endpoint
+      final photoUrl = '${ApiService.baseUrl}/photos/$filename';
       return Image.network(
         photoUrl,
         width: width,

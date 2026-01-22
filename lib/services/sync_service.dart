@@ -77,9 +77,15 @@ class SyncService {
         // Upload photos first and update photo paths
         final updatedObservations = <Observation>[];
         for (var obs in observations) {
-          if (obs.photoPath != null && obs.photoPath!.isNotEmpty) {
-            final serverPhotoPath = await _api.uploadPhoto(obs.photoPath!);
-            if (serverPhotoPath != null) {
+          if (obs.photoPath != null && obs.photoPath!.isNotEmpty && !obs.photoPath!.startsWith('uploads/')) {
+            // Only upload if it's a local path (not already uploaded)
+            print('Uploading photo: ${obs.photoPath}');
+            final serverPhotoFilename = await _api.uploadPhoto(obs.photoPath!);
+            if (serverPhotoFilename != null) {
+              // Construct the server path (uploads/photos/filename)
+              final serverPhotoPath = 'uploads/photos/$serverPhotoFilename';
+              print('Photo uploaded successfully. Server path: $serverPhotoPath');
+
               // Update observation with server photo path
               obs = Observation(
                 id: obs.id,
@@ -93,6 +99,11 @@ class SyncService {
                 timestamp: obs.timestamp,
                 photoPath: serverPhotoPath,
               );
+
+              // Also update the local database with server path
+              await _db.updateObservation(obs);
+            } else {
+              print('Failed to upload photo: ${obs.photoPath}');
             }
           }
           updatedObservations.add(obs);
